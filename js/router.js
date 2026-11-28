@@ -34,7 +34,7 @@ function applyRoute() {
   titleIcon.dataset.icon = view.icon || name;
   titleIcon.innerHTML = "";
   fillIcons(titleIcon.parentElement);
-  document.title = `${view.title} · zenobase`;
+  document.title = `${view.title} · Č`;
   document.querySelectorAll("[data-add-link]").forEach((a) => {
     a.href = `add.html#${view.add || "tv"}`;
   });
