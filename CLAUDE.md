@@ -1,7 +1,9 @@
 # zenobase-app
 
 Static personal media dashboard + entry forms (movies, TV, books; music and
-podcasts are read-only). Public repo, GitHub Pages, **zero personal data
+podcasts are read-only). The visible app name is **"Č"** (sidebar brand, tab
+titles); "zenobase" was the working name and survives only internally -
+see "Naming" below. Public repo, GitHub Pages, **zero personal data
 ever committed here** - all real history lives in the private
 `ncaklovic/zenobase` repo and is read/written at runtime via the GitHub
 API.
@@ -36,8 +38,8 @@ authenticated with a fine-grained PAT the user pastes into Settings.
   earlier version fetched them as two separate calls, which meant a
   concurrent edit (two tabs, a double-click) could silently overwrite
   whatever changed in between. Now GitHub rejects a stale write with 409,
-  and `appendToManualFile` (in `js/entry.js`) automatically re-reads and
-  retries up to 5 times. Don't reintroduce a two-call read/write split.
+  and `appendToManualFile` (in `js/manual-entries.js`) automatically
+  re-reads and retries up to 5 times (also on 5xx / non-JSON proxy errors). Don't reintroduce a two-call read/write split.
 
 ## Data ownership - who writes which file
 
@@ -136,11 +138,15 @@ when podcasts were added, since that source is also a raw CSV export. See
 
 ## Metadata sources (both CORS-verified, not assumed)
 
-- **TMDB** (`js/tmdb.js`) - movies/TV, needs a free API key the user
+- **TMDB** (`js/tmdb.js`) - movies/TV search on the add page, and posters
+  on the dashboard (`js/artwork.js`); needs a free API key the user
   supplies. Their key-request form asks for address/phone as part of the
   standard "Developer" (free) plan application - that's normal, not a
   commercial upsell.
-- **Open Library** (`js/openlibrary.js`) - books, no key needed at all.
+- **Open Library** (`js/openlibrary.js`) - book search on the add page, and
+  covers on the dashboard (`js/artwork.js`, search by title + author); no
+  key needed at all. Note this means browsing the Books history sends book
+  titles/authors to Open Library.
 
 ## Gotchas hit while building this (don't repeat them)
 
@@ -153,7 +159,13 @@ when podcasts were added, since that source is also a raw CSV export. See
   silently killed data loading with no visible error tied to the real
   cause ("dashboard is empty" turned out to be a missing `<script>` tag,
   not a data/auth problem). If you add a new shared dependency, check both
-  HTML files' script lists.
+  HTML files' script lists. Current order (globals, no modules - later
+  files use earlier ones):
+  - `index.html`: config, icons, github-api, manual-entries, tmdb, csv,
+    data-service, settings, stats, charts, artwork, router, dashboard,
+    sections, overview.
+  - `add.html`: config, icons, github-api, manual-entries, data-service,
+    tmdb, openlibrary, settings, entry.
 - **A PAT scoped to the wrong repo returns a plain 404, not 403.** GitHub
   does this deliberately (so a token can't be used to probe for private
   repos it doesn't have access to). If the dashboard loads but everything
@@ -171,12 +183,12 @@ when podcasts were added, since that source is also a raw CSV export. See
   fetch the same file from `raw.githubusercontent.com/<owner>/<repo>/main/...`
   (always current) and compare against `https://<user>.github.io/<repo>/...`
   (what's actually being served) - if they differ, it's cache, not code.
-- **Dashboard lists need real pagination, not a hard slice.** All four
-  tabs (movies/TV/books/music) used to silently truncate to their first
-  100-150 items with nothing indicating more existed. Fixed with a shared
-  `renderPaginatedList()` helper in `js/dashboard.js` (Prev/Next, 50
-  items/page) used by all four render functions - reuse it for any new
-  list-shaped tab rather than writing another one-off slice.
+- **Dashboard lists need real pagination, not a hard slice.** The tabs
+  used to silently truncate to their first 100-150 items with nothing
+  indicating more existed. Every history list now goes through the shared
+  `renderPaginatedList()` in `js/dashboard.js` (search box, page size
+  10-100, Prev/Next) - reuse it for any new list rather than writing
+  another one-off slice.
 - **Never use `toISOString().slice(0, 10)` for a user-facing date.** That
   gives the *UTC* date, which between local midnight and the UTC offset
   (00:00-01:59 in Croatia) is still yesterday. The add form's default date
@@ -185,9 +197,9 @@ when podcasts were added, since that source is also a raw CSV export. See
   unnoticed for 2.5 months and was only caught by cross-checking against
   Trakt. Use `localDateStr(d)` from `js/data-service.js`, loaded on both
   pages. It's used for the add form default, the Continue watching tooltip
-  and the dashboard's `fmtDate()`. Date-only strings like Goodreads/manual
-  book dates parse as UTC midnight, which still displays as the right day
-  east of UTC.
+  and the dashboard's `fmtDate()`. The same trap exists in reverse for
+  parsing: `new Date("YYYY-MM-DD")` is UTC midnight, so book dates go
+  through `parseLocalDate()` in `data-service.js` instead.
 - Settings saving a *working* token must trigger a dashboard reload
   (`document.dispatchEvent(new CustomEvent("zenobase:settings-saved"))`) -
   the initial page load fires before the user has had a chance to enter a
@@ -208,59 +220,71 @@ when podcasts were added, since that source is also a raw CSV export. See
   `git -c http.sslBackend=schannel fetch/pull` uses the Windows
   certificate store and works. `gh` isn't on PATH in the bash shell.
 - The user pushes both repos themselves: commit locally, don't push.
+- Python's `urllib`/`requests` also fail on the proxy's certificate
+  (`Basic Constraints of CA cert not marked critical`). To check an
+  external API from this machine, `fetch()` it from a Playwright Chromium
+  page instead (Chromium trusts the Windows store).
+- Python launched with `-I` ignores `PYTHONIOENCODING`, so printing "Č" or
+  Croatian titles then crashes on cp1252 - use `-X utf8` instead.
+
+## Naming
+
+The app was renamed to **"Č"** on 2026-11-28, but only where it's visible:
+the sidebar brand in `index.html`, the `<title>`s, and `document.title` in
+`js/router.js` ("TV · Č"). Everything internal keeps "zenobase" **on
+purpose**:
+- the localStorage keys (`zenobase_gh_pat`, `zenobase_tmdb_key`,
+  `zenobase_period_<view>`, `zenobase_art_v1`) - renaming them would log
+  the user out of the token/TMDB key on every device
+- the `zenobase:settings-saved` event
+- the repo names (`zenobase` data repo, `zenobase-app`), which are real.
 
 ## Config
 
 `js/config.js` hardcodes the data repo as `ncaklovic/zenobase` on branch
 `main`. Update there if either ever changes.
 
-## Dashboard redesign (agreed plan, 2026-11-28)
+## Dashboard redesign (2026-11-28) - done, pushed
 
-Status before it started:
-- Search: done (2026-10-03, `6f711fe`). The search box and page size are
-  built into `renderPaginatedList()`.
-- Formatting: partly done (mobile tabs, TV default tab, page size 10,
-  compact Continue watching).
-- Statistics: not started.
+All five phases shipped the same day (commits `e9cabd0`..`eac745c`, then
+`c099e64` for the rename). The one open item is runtimes - see phase 5.
 
-Constraints that stay:
-- Static GitHub Pages site, no build step, vanilla JS.
+Constraints that held and should keep holding:
+- Static GitHub Pages site, no build step, vanilla JS, no chart library.
 - Data is read and written at runtime via the GitHub API.
 - The `entry.js` / `manual-entries.js` write logic (sha check + retry)
-  stays untouched.
+  was left untouched.
 - Works on a phone (no sideways scroll) and in dark mode.
 
 Structure:
-- One page with hash routes (`#/overview`, `#/tv`, `#/movies`, `#/books`,
-  `#/music`, `#/podcasts`).
-- Phone: bottom nav bar using **icons** (user's call: icons wherever text
-  labels don't fit), plus a floating "+ Add" button that opens the add
-  page preset to the current section.
-- Desktop: sidebar.
-- Each media section is stat tiles + charts + the history list (a
-  restyled `renderPaginatedList()`). A period selector (all time / year /
-  last 12 months) drives the tiles and charts.
+- One page with hash routes: `#/overview` (default, "Home"), `#/tv`,
+  `#/movies`, `#/books`, `#/music`, `#/podcasts`.
+- Phone: bottom nav bar of **icons** (user's call: icons wherever text
+  labels don't fit; labels hide below 380px), plus a floating "+" button
+  that opens the add page preset to the current section (hidden on
+  Music/Podcasts, which have no form).
+- Desktop: sidebar with an "Add entry" button.
+- Each media section = period selector, then stat tiles, charts and the
+  history list, all scoped to the selected period.
 
-Decisions made by the user:
-- Charts: hand-rolled SVG, no chart library.
-- Posters/covers (TMDB, Open Library): yes, if feasible. Needs a cache
-  (~1,400 movies); where the cache lives isn't decided yet.
-- Add page stays a separate page (`add.html`), just restyled.
-- Local preview is display-only: writes are blocked on localhost (see
-  below).
+User decisions:
+- Charts are hand-rolled SVG, no chart library.
+- Posters/covers: yes. Runtimes: cache location still undecided.
+- The add page stays a separate page (`add.html`), restyled.
+- Local preview is display-only: writes are blocked on localhost.
 
-Stats per section (all derivable from data already loaded):
-- TV: episodes, shows, streaks, max episodes/day; episodes per
-  month/year, top shows, weekday x hour heatmap, shows in progress.
-- Movies: per month/year, rewatches, release decades, most rewatched.
-- Books: per year (back to 1990), rereads, top authors, days to finish
-  (Goodreads has `started_events` too).
-- Music: scrobbles per month, top artists/albums/tracks per period, hour
-  of day, new artists per year.
-- Podcasts: hours listened per month, top podcasts by time, % finished,
-  favorites column.
-- Overview: this year's totals per type, combined calendar heatmap,
-  recent activity across types, Continue watching.
+What each section shows:
+- TV: episodes, shows, longest streak, busiest day; episodes per
+  month/year, top shows, weekday x hour heatmap.
+- Movies: watches, distinct movies, rewatches, per-month average; per
+  month/year, release decades, most watched, time of day.
+- Books: reads, distinct books, rereads, median days to finish; per
+  month/year, top authors, time-to-finish histogram.
+- Music: scrobbles, artists, new artists (or distinct tracks for all
+  time), per day; per month/year, top artists/albums/tracks, time of day.
+- Podcasts: hours, episodes, % finished, distinct podcasts; hours per
+  month/year, top podcasts by hours, weekday x hour heatmap.
+- Overview: see phase 3.
 
 Data gotcha for author stats: Goodreads authors are "Last, First" ("Asimov,
 Isaac") but manual entries come from Open Library as "First Last" -
@@ -283,8 +307,7 @@ stamped exactly midnight UTC. Two different cases hide in that:
 Books are `"dateOnly"`; music and podcasts are `"full"`. `js/stats.js`
 honors the field everywhere (`hasCalendarDate` / `hasTimeOfDay`).
 
-Phases (each committed on its own; the user checks locally before
-pushing):
+Phases (each tested, then committed on its own):
 1. Foundation: layout, nav, router, visual restyle, existing lists moved
    into sections. No functionality lost. **Done.** The pieces:
    - `js/router.js` handles hash routes and sets `body[data-view]`, which
@@ -374,8 +397,29 @@ Local preview:
 - Paste the token in Settings once. localStorage is per-origin, so
   localhost doesn't share the github.io token.
 - It reads the real data repo, but `ghPutFile` refuses to write when the
-  page is served from localhost/127.0.0.1, so local runs are display-only
-  by design.
-- For automated screenshots, Playwright routes
-  `api.github.com/.../contents/data/*` to the local `../zenobase/data`
-  files, so no token is needed.
+  page is served from localhost/127.0.0.1/[::1] (`isLocalPreview()` in
+  `github-api.js`). Delete buttons are hidden there and a "read-only"
+  pill shows in the header, so local runs are display-only by design.
+
+How the redesign was tested (the scripts lived in a session scratchpad
+and are gone - recreate from this):
+- **UI sweep (Playwright):** serve with `http.server` and inject the token
+  via `add_init_script` into localStorage. Route
+  `https://api.github.com/**` to the local `../zenobase/data` files: raw
+  body when the Accept header contains "raw", otherwise
+  `{content: base64, sha}`. Visit every `#/view` at 390px (dpr 2) and
+  1280px, light and dark. Fail on console errors, page errors, or
+  `scrollWidth > innerWidth`. Also exercise search, paging, the period
+  selector, a chart tooltip and the Table toggle.
+- **Save flow:** serve the app under a fake host
+  (`http://zenobase.test/**` routed to the repo files) so it isn't "local
+  preview" and saving is enabled. Mock TMDB / Open Library, and capture
+  the GitHub `PUT` instead of letting it out. Check the captured entry
+  shape.
+- **Artwork:** mock `/3/movie|tv/{id}` and `search.json`, serve SVG
+  placeholders for `image.tmdb.org` / `covers.openlibrary.org`. Count the
+  lookups (lazy and deduped), then reload and expect 0 new lookups
+  (cache).
+- **Stats:** `eval` `csv.js` + `data-service.js` + `stats.js` in node with
+  `ghGetRawText` stubbed to read the local files. `stats.js` exports via
+  `module.exports` when `module` exists. Run with `TZ=Europe/Zagreb`.
