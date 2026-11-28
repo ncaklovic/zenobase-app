@@ -149,6 +149,7 @@ async function loadBooks() {
         startedAt,
         dateQuality: "dateOnly",
         source: "goodreads",
+        goodreadsId: b.book_id ?? null, // for the title link (externalLinks.book)
       };
     });
   });

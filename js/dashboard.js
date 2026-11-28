@@ -58,19 +58,67 @@ function card(container, title) {
   return c;
 }
 
+// Outbound title links: IMDb for movies/shows/episodes, Goodreads for
+// books. Each returns { href, site } or null. Every Trakt and manual item
+// carries IMDb ids already; a few old Trakt episodes don't, so those fall
+// back to TMDB's episode page. Manual books have no Goodreads id (they come
+// from Open Library), so they get a Goodreads search instead.
+const externalLinks = {
+  imdb: (id) => (id ? { href: `https://www.imdb.com/title/${encodeURIComponent(id)}/`, site: "IMDb" } : null),
+  tmdb: (path) => ({ href: `https://www.themoviedb.org/${path}`, site: "TMDB" }),
+  movie(m) {
+    return externalLinks.imdb(m.ids?.imdb) || (m.ids?.tmdb ? externalLinks.tmdb(`movie/${m.ids.tmdb}`) : null);
+  },
+  show(e) {
+    return externalLinks.imdb(e.showIds?.imdb) || (e.showIds?.tmdb ? externalLinks.tmdb(`tv/${e.showIds.tmdb}`) : null);
+  },
+  episode(e) {
+    const imdb = externalLinks.imdb(e.ids?.imdb);
+    if (imdb) return imdb;
+    if (e.showIds?.tmdb && e.season != null && e.number != null) {
+      return externalLinks.tmdb(`tv/${e.showIds.tmdb}/season/${e.season}/episode/${e.number}`);
+    }
+    return null;
+  },
+  book(b) {
+    if (b.goodreadsId) return { href: `https://www.goodreads.com/book/show/${encodeURIComponent(b.goodreadsId)}`, site: "Goodreads" };
+    const q = [b.title, b.author].filter(Boolean).join(" ");
+    return q ? { href: `https://www.goodreads.com/search?q=${encodeURIComponent(q)}`, site: "Goodreads" } : null;
+  },
+};
+
+// Text element for a row line, as an outbound link when `link` is given.
+// Only the text is a link (not the whole row), so the delete button and
+// the rest of the row stay separate tap targets.
+function rowText(className, text, link) {
+  const wrap = el("div", className);
+  if (!link) {
+    wrap.textContent = text;
+    return wrap;
+  }
+  const a = el("a", "item-link", text);
+  a.href = link.href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.title = `${text} on ${link.site}`;
+  wrap.appendChild(a);
+  return wrap;
+}
+
 // One history row: bold primary line, muted secondary line, date + badges
 // on the right. Long text is truncated with an ellipsis; `tooltip` holds
-// the full text.
+// the full text. `link` / `secondaryLink` ({ href, site }, see
+// externalLinks) turn the primary / secondary text into outbound links.
 // dateQuality (see data-service.js): "unknown" dates (bulk-import
 // placeholders) show as "Date unknown" + an "imported" badge; the time of
 // day is offered as a tooltip only when it's real ("full").
 // `art` (artwork.js: tvArt/movieArt/bookArt) adds a lazy poster/cover slot.
-function listRow({ primary, secondary, date, dateQuality = "full", badges = [], tooltip, art }) {
+function listRow({ primary, secondary, date, dateQuality = "full", badges = [], tooltip, art, link, secondaryLink }) {
   const li = el("li", "item-row");
   if (art) li.appendChild(artSlot(art));
   const main = el("div", "item-main");
-  main.appendChild(el("div", "item-primary", primary));
-  if (secondary) main.appendChild(el("div", "item-secondary", secondary));
+  main.appendChild(rowText("item-primary", primary, link));
+  if (secondary) main.appendChild(rowText("item-secondary", secondary, secondaryLink));
   li.appendChild(main);
   const meta = el("div", "item-meta");
   const unknown = dateQuality === "unknown";

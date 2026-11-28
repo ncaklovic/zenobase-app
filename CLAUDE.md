@@ -148,6 +148,21 @@ when podcasts were added, since that source is also a raw CSV export. See
   key needed at all. Note this means browsing the Books history sends book
   titles/authors to Open Library.
 
+## Outbound title links (added 2026-11-29)
+
+History rows, "Watching lately" and the Overview feed link their titles
+out (`externalLinks` + `rowText()` in `js/dashboard.js`, via
+`listRow({ link, secondaryLink })`). Only the text is the link, not the
+row, so the delete button stays a separate tap target.
+- Movies, shows and episodes go to IMDb by `ids.imdb`. Every Trakt and
+  manual entry has one, except 33 old Trakt episodes, which fall back to
+  TMDB's episode page.
+- Goodreads books go to `goodreads.com/book/show/{book_id}`.
+  `loadBooks()` keeps the scrape's `book_id` as `goodreadsId` for this.
+- Manual books come from Open Library and have no Goodreads id, so they
+  link to a Goodreads search on title + author.
+- Music and podcasts have no links.
+
 ## Gotchas hit while building this (don't repeat them)
 
 - **Shared script dependencies must be included on every page that uses

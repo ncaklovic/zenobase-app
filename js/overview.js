@@ -62,7 +62,7 @@ const relDays = (d, now = new Date()) => {
 const epCode = (e) =>
   e.season != null && e.number != null ? `S${String(e.season).padStart(2, "0")}E${String(e.number).padStart(2, "0")}` : "";
 
-function feedRow(view, primary, secondary, date) {
+function feedRow(view, primary, secondary, date, link, secondaryLink) {
   const li = el("li", "item-row feed-row");
   li.style.setProperty("--media", `var(--c-${view})`);
   const ic = el("span", "feed-icon");
@@ -71,8 +71,8 @@ function feedRow(view, primary, secondary, date) {
   ic.setAttribute("aria-label", MEDIA[view].label);
   li.appendChild(ic);
   const main = el("div", "item-main");
-  main.appendChild(el("div", "item-primary", primary));
-  if (secondary) main.appendChild(el("div", "item-secondary", secondary));
+  main.appendChild(rowText("item-primary", primary, link));
+  if (secondary) main.appendChild(rowText("item-secondary", secondary, secondaryLink));
   li.appendChild(main);
   const meta = el("div", "item-meta");
   meta.appendChild(el("span", "item-date", relDays(date)));
@@ -173,6 +173,8 @@ function renderOverviewSection(container, { episodes, movies, books, music, podc
         date: s.last.watchedAt,
         badges: [{ text: plural(s.count, "episode", "episodes"), kind: "badge-muted" }],
         art: tvArt(s.last.showIds),
+        link: externalLinks.show(s.last),
+        secondaryLink: externalLinks.episode(s.last),
       });
       ul.appendChild(li);
     }
@@ -186,9 +188,9 @@ function renderOverviewSection(container, { episodes, movies, books, music, podc
   const feed = [];
   const recent = (items, gd, n) =>
     items.filter((it) => hasCalendarDate(it, gd)).sort((a, b) => gd(b) - gd(a)).slice(0, n);
-  for (const e of recent(episodes, wd, 12)) feed.push({ view: "tv", date: e.watchedAt, primary: e.showTitle, secondary: [epCode(e), e.title].filter(Boolean).join(" · ") });
-  for (const m of recent(movies, wd, 12)) feed.push({ view: "movies", date: m.watchedAt, primary: m.title, secondary: m.year ? String(m.year) : "" });
-  for (const b of recent(books, bd, 12)) feed.push({ view: "books", date: b.dateRead, primary: b.title, secondary: b.author });
+  for (const e of recent(episodes, wd, 12)) feed.push({ view: "tv", date: e.watchedAt, primary: e.showTitle, secondary: [epCode(e), e.title].filter(Boolean).join(" · "), link: externalLinks.show(e), secondaryLink: externalLinks.episode(e) });
+  for (const m of recent(movies, wd, 12)) feed.push({ view: "movies", date: m.watchedAt, primary: m.title, secondary: m.year ? String(m.year) : "", link: externalLinks.movie(m) });
+  for (const b of recent(books, bd, 12)) feed.push({ view: "books", date: b.dateRead, primary: b.title, secondary: b.author, link: externalLinks.book(b) });
   for (const p of recent(podcasts, pd, 12)) feed.push({ view: "podcasts", date: p.listenedAt, primary: p.episodeName, secondary: p.podcastName });
   // Music collapses to one row per day ("12 scrobbles · Artist, Artist")
   // so a single listening session doesn't flood the feed.
@@ -210,7 +212,7 @@ function renderOverviewSection(container, { episodes, movies, books, music, podc
   feed.sort((a, b) => b.date - a.date);
   const feedCard = card(grid, "Recent activity");
   const ul = el("ul", "item-list");
-  for (const f of feed.slice(0, 10)) ul.appendChild(feedRow(f.view, f.primary, f.secondary, f.date));
+  for (const f of feed.slice(0, 10)) ul.appendChild(feedRow(f.view, f.primary, f.secondary, f.date, f.link, f.secondaryLink));
   feedCard.appendChild(ul);
 }
 
