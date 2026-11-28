@@ -114,7 +114,7 @@ async function loadPodcasts() {
   const text = await ghGetRawText(CONFIG.paths.podcasts);
   if (text === null) return [];
   const rows = parseCsv(text);
-  const items = rows.map((r) => ({
+  const sessions = rows.map((r) => ({
     podcastName: r.podcast_name,
     episodeName: r.episode_name,
     // Source timestamps are "YYYY-MM-DD HH:MM:SS" (no "T") - Date can't
@@ -123,6 +123,34 @@ async function loadPodcasts() {
     durationSeconds: parseHmsToSeconds(r.listened_duration),
     fullyListened: r.fully_listened === "true",
   }));
+  const items = collapsePodcastSessions(sessions);
   items.sort((a, b) => b.listenedAt - a.listenedAt);
   return items;
+}
+
+// The export has one row per listening *session*, so an episode heard over
+// several sittings shows up as several "partial" rows plus the one where it
+// was finished. Collapse to one entry per episode:
+// - finished: dated at the session where it was first finished (later
+//   stray rows, e.g. a 1-second re-tap, don't move it)
+// - never finished: dated at the latest session, still marked partial
+// durationSeconds is the sum over all of the episode's sessions, so it
+// reflects total time listened rather than just the last sitting.
+function collapsePodcastSessions(sessions) {
+  const byEpisode = new Map();
+  for (const s of sessions) {
+    const key = `${s.podcastName}\u0000${s.episodeName}`;
+    if (!byEpisode.has(key)) byEpisode.set(key, []);
+    byEpisode.get(key).push(s);
+  }
+  return [...byEpisode.values()].map((list) => {
+    list.sort((a, b) => a.listenedAt - b.listenedAt);
+    const finished = list.find((s) => s.fullyListened);
+    const pick = finished || list[list.length - 1];
+    return {
+      ...pick,
+      durationSeconds: list.reduce((sum, s) => sum + s.durationSeconds, 0),
+      sessions: list.length,
+    };
+  });
 }
