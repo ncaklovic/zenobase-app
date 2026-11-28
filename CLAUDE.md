@@ -339,7 +339,15 @@ pushing):
    - A recent-activity feed. Rows carry the media icon; music collapses
      to one row per day.
 4. Restyled add page; the + button presets the media type; return to the
-   section after saving.
+   section after saving. **Done.**
+   - A successful save shows "✓ Saved: X · View in <Section>". It
+     deliberately doesn't auto-redirect, since logging several episodes
+     in a row is common.
+   - The back arrow follows the active form to its dashboard section.
+   - Search results show the title plus a muted year/author.
+   - The write logic is untouched. Tested end to end by serving the app
+     as a fake non-localhost host (so saving is enabled) with every
+     GitHub/TMDB/Open Library call mocked and the PUT captured.
 5. Posters/covers/runtimes from TMDB/Open Library, with a cache.
 
 Local preview:

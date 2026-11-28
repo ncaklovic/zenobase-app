@@ -548,8 +548,20 @@ body.page-add[data-add="book"] { --media: var(--c-books); }
 .search-results li:hover { background: var(--surface-2); }
 .search-results:empty { display: none; }
 
-.selected-label { font-weight: 700; margin: 0; }
+.selected-label {
+  margin: 0;
+  font-weight: 700;
+  color: var(--media);
+  background: color-mix(in srgb, var(--media) 12%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.75rem;
+}
 .selected-label:empty { display: none; }
+.search-results li { display: flex; align-items: baseline; gap: 0.5rem; }
+.result-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-detail { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ok-mark { color: var(--c-books); font-weight: 700; }
+.entry-form .status a { font-weight: 600; }
 
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
 .hint:empty { display: none; }

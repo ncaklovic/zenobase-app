@@ -25,6 +25,35 @@ function localDateTimeToIso(dateStr, timeStr) {
   return new Date(`${dateStr}T${timeStr || "00:00"}:00`).toISOString();
 }
 
+// Search result row: title, plus a lighter detail part (year / author).
+function resultItem(title, detail) {
+  const li = document.createElement("li");
+  const t = document.createElement("span");
+  t.className = "result-title";
+  t.textContent = title;
+  li.appendChild(t);
+  if (detail) {
+    const d = document.createElement("span");
+    d.className = "result-detail";
+    d.textContent = detail;
+    li.appendChild(d);
+  }
+  return li;
+}
+
+// Success message with a link back to the matching dashboard section (no
+// auto-redirect: logging several episodes in a row is common).
+function showSaved(statusEl, text, view, viewLabel) {
+  statusEl.textContent = "";
+  const ok = document.createElement("span");
+  ok.className = "ok-mark";
+  ok.textContent = "✓ ";
+  const link = document.createElement("a");
+  link.href = `index.html#/${view}`;
+  link.textContent = `View in ${viewLabel}`;
+  statusEl.append(ok, `Saved: ${text} · `, link);
+}
+
 // makeManualId() and appendToManualFile() live in manual-entries.js,
 // shared with dashboard.js's delete flow - see that file's header comment.
 
@@ -52,8 +81,7 @@ function initMovieForm() {
       try {
         const results = await tmdbSearchMovie(q);
         for (const m of results.slice(0, 8)) {
-          const li = document.createElement("li");
-          li.textContent = `${m.title}${m.year ? ` (${m.year})` : ""}`;
+          const li = resultItem(m.title, m.year ? String(m.year) : "");
           li.addEventListener("click", () => {
             selected = m;
             selectedLabel.textContent = `Selected: ${m.title}${m.year ? ` (${m.year})` : ""}`;
@@ -96,7 +124,7 @@ function initMovieForm() {
         entry,
         `Add movie: ${selected.title}`
       );
-      statusEl.textContent = `Saved: ${selected.title}`;
+      showSaved(statusEl, selected.title, "movies", "Movies");
       selected = null;
       selectedLabel.textContent = "";
     } catch (err) {
@@ -227,8 +255,7 @@ function initTvForm() {
       try {
         const results = await tmdbSearchShow(q);
         for (const s of results.slice(0, 8)) {
-          const li = document.createElement("li");
-          li.textContent = `${s.title}${s.year ? ` (${s.year})` : ""}`;
+          const li = resultItem(s.title, s.year ? String(s.year) : "");
           li.addEventListener("click", () => {
             selectedShow = s;
             selectedLabel.textContent = `Show: ${s.title}${s.year ? ` (${s.year})` : ""}`;
@@ -291,7 +318,7 @@ function initTvForm() {
         entry,
         `Add episode: ${selectedShow.title} S${season}E${number}`
       );
-      statusEl.textContent = `Saved: ${selectedShow.title} S${season}E${number}`;
+      showSaved(statusEl, `${selectedShow.title} S${season}E${number}`, "tv", "TV");
       selectedShow = null;
       selectedLabel.textContent = "";
       seasonInput.value = "";
@@ -326,8 +353,7 @@ function initBookForm() {
       try {
         const results = await openLibrarySearch(q);
         for (const b of results.slice(0, 8)) {
-          const li = document.createElement("li");
-          li.textContent = `${b.title} - ${b.author}${b.year ? ` (${b.year})` : ""}`;
+          const li = resultItem(b.title, [b.author, b.year].filter(Boolean).join(" · "));
           li.addEventListener("click", () => {
             selected = b;
             selectedLabel.textContent = `Selected: ${b.title} - ${b.author}`;
@@ -363,7 +389,7 @@ function initBookForm() {
         entry,
         `Add book: ${selected.title}`
       );
-      statusEl.textContent = `Saved: ${selected.title}`;
+      showSaved(statusEl, selected.title, "books", "Books");
       selected = null;
       selectedLabel.textContent = "";
       ratingInput.value = "";

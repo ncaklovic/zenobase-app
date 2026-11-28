@@ -107,6 +107,9 @@
       document.querySelectorAll(".tab-button").forEach((b) => b.classList.toggle("active", b === btn));
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `tab-${btn.dataset.tab}`));
       document.body.dataset.add = btn.dataset.add;
+      // Back arrow returns to the matching dashboard section.
+      const section = { tv: "tv", movie: "movies", book: "books" }[btn.dataset.add] || "overview";
+      document.querySelector(".back-link").href = `index.html#/${section}`;
     }
     document.querySelectorAll(".tab-button").forEach((btn) => {
       btn.addEventListener("click", () => {
