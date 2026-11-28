@@ -266,10 +266,22 @@ Data gotcha for author stats: Goodreads authors are "Last, First" ("Asimov,
 Isaac") but manual entries come from Open Library as "First Last" -
 normalize before grouping by author.
 
-Data gotcha for time-based stats: **95 Trakt movies are dated
-2017-07-11T00:00:00Z**. That's a bulk backlog import, not real watch
-dates, and the 1999-2014 movie dates are probably placeholder imports
-too. Mark them as imported and leave them out of time-based charts.
+Data gotcha for time-based stats: every Trakt movie before mid-2017 is
+stamped exactly midnight UTC. Two different cases hide in that:
+- **95 movies dated 2017-07-11T00:00:00Z** are the bulk backlog import:
+  no real date at all.
+- The 1999-2014 dates are spread over ordinary days: real days, no time.
+
+`markWatchedDateQuality()` in `data-service.js` encodes this as
+`item.dateQuality`:
+- `"unknown"`: a timestamp shared by >= 20 items. Counted in all-time
+  totals only; the history list shows "Date unknown" + "imported".
+- `"dateOnly"`: exactly midnight UTC. OK for day/month/year stats, left
+  out of hour-of-day charts.
+- `"full"`: everything else.
+
+Books are `"dateOnly"`; music and podcasts are `"full"`. `js/stats.js`
+honors the field everywhere (`hasCalendarDate` / `hasTimeOfDay`).
 
 Phases (each committed on its own; the user checks locally before
 pushing):
@@ -290,7 +302,29 @@ pushing):
      manual, so it carried no information. Delete buttons still mark
      manual rows on the live site.
 2. Per-section stats + SVG charts (TV/Movies first), with the period
-   selector.
+   selector. **Done.**
+   - `js/stats.js` holds pure functions (periods, time buckets, rankings,
+     weekday x hour, streaks, histogram). It runs under node too, which
+     is how it was smoke-tested against the real data.
+   - `js/charts.js` has the SVG column chart, the weekday x hour heatmap
+     and HTML ranked bars. It provides one shared tooltip (hover, touch
+     and keyboard focus) and `chartCard()`, which gives every chart a
+     Table toggle. Charts re-render on width change via ResizeObserver,
+     which also covers a hidden section becoming visible.
+   - `js/sections.js` has one `render<X>Section()` per media type. A
+     period selector (default: last 12 months, remembered per section
+     in localStorage) scopes the tiles, charts *and* history list.
+   - The loaders gained `parseLocalDate()` (book dates are local days,
+     not UTC midnight), `normalizeAuthor()` (keeps `authorRaw` for
+     delete matching) and per-read `startedAt` from Goodreads
+     `started_events`, which feeds the days-to-finish stats.
+   - The per-media accent colors pass contrast against the surfaces in
+     both themes but FAIL colorblind separation from each other
+     (dataviz validator). Never put two media types in one chart as
+     color-only series; use icons or labels as well (relevant for the
+     Overview).
+   - The podcast export's `favorite`/`rating` columns are all false/0 so
+     far, so nothing uses them.
 3. Overview page.
 4. Restyled add page; the + button presets the media type; return to the
    section after saving.

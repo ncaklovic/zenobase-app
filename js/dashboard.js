@@ -1,6 +1,7 @@
-// Renders the dashboard sections (TV, Movies, Books, Music, Podcasts) from
-// the normalized data loaded by data-service.js. Section switching lives
-// in router.js.
+// Dashboard building blocks (formatting, tiles, cards, history rows, the
+// paginated list, manual-entry delete) and page wiring. The per-section
+// renderers live in sections.js, charts in charts.js, stats in stats.js,
+// section switching in router.js.
 
 // ISO "YYYY-MM-DD" (local). Used for search text and for matching
 // manual book rows (bookMatchPredicate) - keep it ISO, not display-styled.
@@ -60,15 +61,24 @@ function card(container, title) {
 // One history row: bold primary line, muted secondary line, date + badges
 // on the right. Long text is truncated with an ellipsis; `tooltip` holds
 // the full text.
-function listRow({ primary, secondary, date, dateTitle, badges = [], tooltip }) {
+// dateQuality (see data-service.js): "unknown" dates (bulk-import
+// placeholders) show as "Date unknown" + an "imported" badge; the time of
+// day is offered as a tooltip only when it's real ("full").
+function listRow({ primary, secondary, date, dateQuality = "full", badges = [], tooltip }) {
   const li = el("li", "item-row");
   const main = el("div", "item-main");
   main.appendChild(el("div", "item-primary", primary));
   if (secondary) main.appendChild(el("div", "item-secondary", secondary));
   li.appendChild(main);
   const meta = el("div", "item-meta");
-  const dateEl = el("span", "item-date", fmtDateDisplay(date));
-  if (dateTitle) dateEl.title = dateTitle;
+  const unknown = dateQuality === "unknown";
+  const dateEl = el("span", "item-date", unknown ? "Date unknown" : fmtDateDisplay(date));
+  if (unknown) {
+    badges = [...badges, { text: "imported", kind: "badge-muted" }];
+    dateEl.title = `Bulk-imported into Trakt on ${fmtDateDisplay(date)}; the real watch date isn't known`;
+  } else if (dateQuality === "full" && date && !isNaN(date)) {
+    dateEl.title = `${fmtDateDisplay(date)}, ${DISPLAY_TIME.format(date)}`;
+  }
   meta.appendChild(dateEl);
   if (badges.length) {
     const b = el("span", "item-badges");
@@ -197,7 +207,7 @@ function bookMatchPredicate(book) {
   return (raw) =>
     !raw.id &&
     raw.title === book.title &&
-    raw.author === book.author &&
+    raw.author === (book.authorRaw ?? book.author) &&
     (raw.date_read || null) === dateStr &&
     (raw.rating ?? null) === (book.rating ?? null);
 }
@@ -231,132 +241,6 @@ function addDeleteButton(li, { path, predicate, label }) {
   li.appendChild(btn);
 }
 
-const thisYear = () => new Date().getFullYear();
-const inYear = (d, y) => d && !isNaN(d) && d.getFullYear() === y;
-
-// ---------- Sections ----------
-
-function renderTv(container, watched) {
-  const episodes = watched.filter((w) => w.type === "episode");
-  const shows = new Set(episodes.map((e) => e.showTitle));
-  const y = thisYear();
-  renderTiles(container, [
-    { label: "Episodes", value: fmtNum(episodes.length) },
-    { label: "Shows", value: fmtNum(shows.size) },
-    { label: `In ${y}`, value: fmtNum(episodes.filter((e) => inYear(e.watchedAt, y)).length) },
-  ]);
-  renderPaginatedList(card(container, "History"), episodes, (e) => {
-    const code =
-      e.season != null && e.number != null
-        ? `S${String(e.season).padStart(2, "0")}E${String(e.number).padStart(2, "0")}`
-        : "";
-    const li = listRow({
-      primary: e.showTitle,
-      secondary: [code, e.title].filter(Boolean).join(" · "),
-      date: e.watchedAt,
-      dateTitle: DISPLAY_TIME.format(e.watchedAt),
-    });
-    if (e.source === "manual") {
-      addDeleteButton(li, {
-        path: CONFIG.paths.manualWatched,
-        predicate: watchedMatchPredicate(e),
-        label: `${e.showTitle} ${code} - ${e.title}`,
-      });
-    }
-    return li;
-  }, (e) => `${e.showTitle} ${e.title} ${fmtDate(e.watchedAt)}`);
-}
-
-function renderMovies(container, watched) {
-  const movies = watched.filter((w) => w.type === "movie");
-  const unique = new Set(movies.map((m) => m.ids?.tmdb || m.ids?.trakt || `${m.title}|${m.year}`));
-  const y = thisYear();
-  renderTiles(container, [
-    { label: "Watches", value: fmtNum(movies.length) },
-    { label: "Movies", value: fmtNum(unique.size) },
-    { label: `In ${y}`, value: fmtNum(movies.filter((m) => inYear(m.watchedAt, y)).length) },
-  ]);
-  renderPaginatedList(card(container, "History"), movies, (m) => {
-    const label = `${m.title}${m.year ? ` (${m.year})` : ""}`;
-    const li = listRow({
-      primary: m.title,
-      secondary: m.year ? String(m.year) : "",
-      date: m.watchedAt,
-      dateTitle: DISPLAY_TIME.format(m.watchedAt),
-    });
-    if (m.source === "manual") {
-      addDeleteButton(li, {
-        path: CONFIG.paths.manualWatched,
-        predicate: watchedMatchPredicate(m),
-        label,
-      });
-    }
-    return li;
-  }, (m) => `${m.title} ${m.year || ""} ${fmtDate(m.watchedAt)}`);
-}
-
-function renderBooks(container, books) {
-  const unique = new Set(books.map((b) => `${b.title}|${b.author}`));
-  const y = thisYear();
-  renderTiles(container, [
-    { label: "Reads", value: fmtNum(books.length) },
-    { label: "Books", value: fmtNum(unique.size) },
-    { label: `In ${y}`, value: fmtNum(books.filter((b) => inYear(b.dateRead, y)).length) },
-  ]);
-  renderPaginatedList(card(container, "History"), books, (b) => {
-    const badges = [];
-    if (b.rating) badges.push({ text: `★ ${b.rating}`, kind: "badge-rating" });
-    const li = listRow({ primary: b.title, secondary: b.author, date: b.dateRead, badges });
-    if (b.source === "manual") {
-      addDeleteButton(li, {
-        path: CONFIG.paths.manualBooks,
-        predicate: bookMatchPredicate(b),
-        label: `${b.title} - ${b.author}`,
-      });
-    }
-    return li;
-  }, (b) => `${b.title} ${b.author} ${fmtDate(b.dateRead)}`);
-}
-
-function renderMusic(container, scrobbles) {
-  const artists = new Set(scrobbles.map((s) => s.artist));
-  const y = thisYear();
-  renderTiles(container, [
-    { label: "Scrobbles", value: fmtNum(scrobbles.length) },
-    { label: "Artists", value: fmtNum(artists.size) },
-    { label: `In ${y}`, value: fmtNum(scrobbles.filter((s) => inYear(s.watchedAt, y)).length) },
-  ]);
-  renderPaginatedList(card(container, "History"), scrobbles, (s) =>
-    listRow({
-      primary: s.name,
-      secondary: [s.artist, s.album].filter(Boolean).join(" · "),
-      date: s.watchedAt,
-      dateTitle: DISPLAY_TIME.format(s.watchedAt),
-    }),
-  (s) => `${s.artist} ${s.name} ${s.album || ""} ${fmtDate(s.watchedAt)}`);
-}
-
-function renderPodcasts(container, podcasts) {
-  const totalSeconds = podcasts.reduce((sum, p) => sum + p.durationSeconds, 0);
-  const y = thisYear();
-  renderTiles(container, [
-    { label: "Episodes", value: fmtNum(podcasts.length) },
-    { label: "Hours", value: fmtNum(Math.round(totalSeconds / 3600)) },
-    { label: `In ${y}`, value: fmtNum(podcasts.filter((p) => inYear(p.listenedAt, y)).length) },
-  ]);
-  renderPaginatedList(card(container, "History"), podcasts, (p) => {
-    const badges = [{ text: formatDuration(p.durationSeconds) }];
-    if (!p.fullyListened) badges.push({ text: "partial", kind: "badge-muted" });
-    return listRow({
-      primary: p.episodeName,
-      secondary: p.podcastName,
-      date: p.listenedAt,
-      dateTitle: DISPLAY_TIME.format(p.listenedAt),
-      badges,
-    });
-  }, (p) => `${p.podcastName} ${p.episodeName} ${fmtDate(p.listenedAt)}`);
-}
-
 // ---------- Page wiring ----------
 
 const SECTION_IDS = ["view-tv", "view-movies", "view-books", "view-music", "view-podcasts"];
@@ -384,11 +268,11 @@ async function loadAndRenderDashboard() {
       loadPodcasts(),
     ]);
 
-    renderTv(document.getElementById("view-tv"), watched);
-    renderMovies(document.getElementById("view-movies"), watched);
-    renderBooks(document.getElementById("view-books"), books);
-    renderMusic(document.getElementById("view-music"), music);
-    renderPodcasts(document.getElementById("view-podcasts"), podcasts);
+    renderTvSection(document.getElementById("view-tv"), watched.filter((w) => w.type === "episode"));
+    renderMoviesSection(document.getElementById("view-movies"), watched.filter((w) => w.type === "movie"));
+    renderBooksSection(document.getElementById("view-books"), books);
+    renderMusicSection(document.getElementById("view-music"), music);
+    renderPodcastsSection(document.getElementById("view-podcasts"), podcasts);
 
     statusEl.textContent = "";
   } catch (e) {

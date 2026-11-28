@@ -38,6 +38,7 @@ function applyRoute() {
     a.href = `add.html#${view.add || "tv"}`;
   });
   document.getElementById("add-fab").classList.toggle("hidden", !view.add);
+  if (typeof hideTooltip === "function") hideTooltip();
   window.scrollTo(0, 0);
 }
 

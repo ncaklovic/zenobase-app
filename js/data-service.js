@@ -60,8 +60,49 @@ async function loadWatched() {
     ...trakt.map((r) => normalizeTraktItem(r, "trakt")),
     ...manual.map((r) => normalizeTraktItem(r, "manual")),
   ];
+  markWatchedDateQuality(items);
   items.sort((a, b) => b.watchedAt - a.watchedAt);
   return items;
+}
+
+// How much a watched_at can be trusted, for stats (see js/stats.js):
+// - "unknown": a timestamp shared by >= 20 items is a bulk-import
+//   placeholder, not a real watch date (95 movies sit on
+//   2017-07-11T00:00:00Z - the Trakt backlog import)
+// - "dateOnly": exactly midnight UTC - the pre-2017 movie history was
+//   imported with real days but no time of day, so it's fine for per-day/
+//   month/year stats but not for hour-of-day ones
+// - "full": everything else
+const BULK_IMPORT_MIN = 20;
+function markWatchedDateQuality(items) {
+  const counts = new Map();
+  for (const it of items) {
+    const k = it.watchedAt.getTime();
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  for (const it of items) {
+    const t = it.watchedAt.getTime();
+    if (isNaN(t) || counts.get(t) >= BULK_IMPORT_MIN) it.dateQuality = "unknown";
+    else if (t % 86400000 === 0) it.dateQuality = "dateOnly";
+    else it.dateQuality = "full";
+  }
+}
+
+// "YYYY-MM-DD" -> local midnight of that day (new Date("YYYY-MM-DD") would
+// be UTC midnight, i.e. the previous evening west of UTC).
+function parseLocalDate(iso) {
+  if (!iso) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// Goodreads authors are "Last, First"; Open Library (manual entries) gives
+// "First Last". Normalize so the same author groups together and reads
+// naturally. Only a single comma is flipped - anything else is left as is.
+function normalizeAuthor(name) {
+  if (!name) return "";
+  const parts = name.split(",").map((p) => p.trim());
+  return parts.length === 2 && parts[0] && parts[1] ? `${parts[1]} ${parts[0]}` : name.trim();
 }
 
 async function loadMusic() {
@@ -74,6 +115,7 @@ async function loadMusic() {
     album: s.album || null,
     uts: Number(s.uts),
     watchedAt: new Date(Number(s.uts) * 1000),
+    dateQuality: "full",
   }));
 }
 
@@ -85,22 +127,41 @@ async function loadBooks() {
 
   // One row per book with a read_events list - a reread book contributes
   // one dashboard entry per past read, not just its latest date.
-  const goodreadsBooks = goodreadsRaw.flatMap((b) =>
-    b.read_events.map((e) => ({
-      title: b.title,
-      author: b.author,
-      rating: null, // never populated in the source data
-      dateRead: e.date_iso ? new Date(e.date_iso) : null,
-      source: "goodreads",
-    }))
-  );
+  // Each read is paired with the latest "started" date after the previous
+  // read and on/before this one, for days-to-finish stats.
+  const goodreadsBooks = goodreadsRaw.flatMap((b) => {
+    const reads = b.read_events.map((e) => parseLocalDate(e.date_iso));
+    const starts = (b.started_events || []).map((e) => parseLocalDate(e.date_iso)).filter(Boolean);
+    const sortedReads = reads.filter(Boolean).sort((x, y) => x - y);
+    return reads.map((dateRead) => {
+      let startedAt = null;
+      if (dateRead) {
+        const prev = sortedReads.filter((r) => r < dateRead).pop() || null;
+        for (const s of starts) {
+          if (s <= dateRead && (!prev || s > prev) && (!startedAt || s > startedAt)) startedAt = s;
+        }
+      }
+      return {
+        title: b.title,
+        author: normalizeAuthor(b.author),
+        rating: null, // never populated in the source data
+        dateRead,
+        startedAt,
+        dateQuality: "dateOnly",
+        source: "goodreads",
+      };
+    });
+  });
 
   const manualBooks = manual.map((b) => ({
     id: b.id || null, // older entries predate ids - see bookMatchPredicate in dashboard.js
     title: b.title,
-    author: b.author,
+    author: normalizeAuthor(b.author),
+    authorRaw: b.author, // exact on-disk value, for bookMatchPredicate
     rating: b.rating ?? null,
-    dateRead: b.date_read ? new Date(b.date_read) : null,
+    dateRead: parseLocalDate(b.date_read),
+    startedAt: null,
+    dateQuality: "dateOnly",
     source: "manual",
     ids: b.ids || {},
   }));
@@ -122,6 +183,8 @@ async function loadPodcasts() {
     listenedAt: new Date(r.listening_start_at.replace(" ", "T")),
     durationSeconds: parseHmsToSeconds(r.listened_duration),
     fullyListened: r.fully_listened === "true",
+    favorite: r.favorite === "true",
+    dateQuality: "full",
   }));
   const items = collapsePodcastSessions(sessions);
   items.sort((a, b) => b.listenedAt - a.listenedAt);
