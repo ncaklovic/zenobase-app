@@ -11,7 +11,7 @@ function debounce(fn, ms) {
 }
 
 function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  return localDateStr(new Date());
 }
 
 function nowTimeStr() {
@@ -170,7 +170,7 @@ async function loadContinueWatching(listEl, statusEl, onPick) {
       count++;
       const li = document.createElement("li");
       const code = `S${String(next.season).padStart(2, "0")}E${String(next.number).padStart(2, "0")}`;
-      li.title = `${show.title} - last watched ${show.lastWatchedAt.toISOString().slice(0, 10)}`;
+      li.title = `${show.title} - last watched ${localDateStr(show.lastWatchedAt)}`;
       const name = document.createElement("span");
       name.className = "continue-name";
       name.textContent = show.title;

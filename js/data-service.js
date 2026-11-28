@@ -14,6 +14,16 @@ function parseHmsToSeconds(hms) {
   return h * 3600 + m * 60 + s;
 }
 
+// Date -> "YYYY-MM-DD" in the browser's local timezone. Don't use
+// toISOString().slice(0, 10) for this: that's the UTC date, which between
+// local midnight and the UTC offset (00:00-01:59 in Croatia) is still
+// yesterday - that bug pre-filled the add form with the previous day's
+// date and saved late-night entries exactly 24h early. Loaded on both
+// index.html and add.html.
+function localDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function normalizeTraktItem(raw, source) {
   const base = {
     id: String(raw.id),

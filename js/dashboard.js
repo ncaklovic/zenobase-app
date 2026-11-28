@@ -3,7 +3,7 @@
 
 function fmtDate(d) {
   if (!d || isNaN(d)) return "";
-  return d.toISOString().slice(0, 10);
+  return localDateStr(d);
 }
 
 function el(tag, className, text) {
