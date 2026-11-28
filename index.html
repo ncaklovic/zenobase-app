@@ -2,36 +2,44 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>zenobase</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body>
-  <header class="app-header">
-    <h1>zenobase</h1>
-    <nav>
-      <a href="add.html">+ Add entry</a>
-      <button id="settings-open">Settings</button>
-    </nav>
-  </header>
+<body class="page-dashboard" data-view="tv">
+  <nav class="app-nav" aria-label="Sections">
+    <a class="brand" href="#/tv">zenobase</a>
+    <div class="nav-items">
+      <a class="nav-item" data-view="tv" href="#/tv"><span data-icon="tv"></span><span class="nav-label">TV</span></a>
+      <a class="nav-item" data-view="movies" href="#/movies"><span data-icon="movies"></span><span class="nav-label">Movies</span></a>
+      <a class="nav-item" data-view="books" href="#/books"><span data-icon="books"></span><span class="nav-label">Books</span></a>
+      <a class="nav-item" data-view="music" href="#/music"><span data-icon="music"></span><span class="nav-label">Music</span></a>
+      <a class="nav-item" data-view="podcasts" href="#/podcasts"><span data-icon="podcasts"></span><span class="nav-label">Podcasts</span></a>
+    </div>
+    <div class="nav-footer">
+      <a class="nav-add btn" href="add.html#tv" data-add-link><span data-icon="plus"></span>Add entry</a>
+    </div>
+  </nav>
 
-  <p id="dashboard-status" class="status"></p>
+  <div class="app-main">
+    <header class="topbar">
+      <h1 class="view-title"><span class="view-icon" data-icon="tv"></span><span id="view-title-text">TV</span></h1>
+      <span id="local-badge" class="pill hidden" title="Served from localhost: saving and deleting are disabled"><span class="pill-long">Local preview · </span>read-only</span>
+      <button id="settings-open" class="icon-btn" type="button" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
+    </header>
 
-  <div class="tabs">
-    <button class="tab-button active" data-tab="tv">TV</button>
-    <button class="tab-button" data-tab="movies">Movies</button>
-    <button class="tab-button" data-tab="books">Books</button>
-    <button class="tab-button" data-tab="music">Music</button>
-    <button class="tab-button" data-tab="podcasts">Podcasts</button>
+    <p id="dashboard-status" class="status"></p>
+
+    <main>
+      <section id="view-tv" class="view" data-view="tv"></section>
+      <section id="view-movies" class="view hidden" data-view="movies"></section>
+      <section id="view-books" class="view hidden" data-view="books"></section>
+      <section id="view-music" class="view hidden" data-view="music"></section>
+      <section id="view-podcasts" class="view hidden" data-view="podcasts"></section>
+    </main>
   </div>
 
-  <main>
-    <section id="tab-tv" class="tab-panel"></section>
-    <section id="tab-movies" class="tab-panel hidden"></section>
-    <section id="tab-books" class="tab-panel hidden"></section>
-    <section id="tab-music" class="tab-panel hidden"></section>
-    <section id="tab-podcasts" class="tab-panel hidden"></section>
-  </main>
+  <a id="add-fab" class="fab" href="add.html#tv" data-add-link aria-label="Add entry" title="Add entry"><span data-icon="plus"></span></a>
 
   <div id="settings-panel" class="settings-panel hidden">
     <div class="settings-box">
@@ -51,19 +59,21 @@
       <p class="hint">Stored only in this browser's local storage. Never sent anywhere except GitHub/TMDB.</p>
       <p id="settings-status" class="status"></p>
       <div class="settings-actions">
+        <button id="settings-close" class="btn-secondary">Close</button>
         <button id="settings-save">Save</button>
-        <button id="settings-close">Close</button>
       </div>
     </div>
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/github-api.js"></script>
   <script src="js/manual-entries.js"></script>
   <script src="js/tmdb.js"></script>
   <script src="js/csv.js"></script>
   <script src="js/data-service.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/router.js"></script>
   <script src="js/dashboard.js"></script>
 </body>
 </html>

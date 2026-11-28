@@ -47,6 +47,14 @@ function base64ToUtf8(b64) {
   return new TextDecoder().decode(bytes);
 }
 
+// Served from a local dev server (py -m http.server) rather than GitHub
+// Pages. The user's call: local runs are for looking at the UI only, so
+// ghPutFile refuses to write there and the pages hide/disable write
+// controls - a local experiment can't touch the real data repo.
+function isLocalPreview() {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+}
+
 function apiUrl(path) {
   const { owner, name } = CONFIG.dataRepo;
   return `https://api.github.com/repos/${owner}/${name}/contents/${path}`;
@@ -121,6 +129,9 @@ async function ghGetFileWithSha(path) {
  * file has changed since, rather than silently overwriting it.
  */
 async function ghPutFile(path, contentStr, message, sha) {
+  if (isLocalPreview()) {
+    throw new Error("Local preview is read-only - saving and deleting only work on the live site.");
+  }
   const body = {
     message,
     content: utf8ToBase64(contentStr),

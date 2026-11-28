@@ -56,6 +56,25 @@ Manual movie/episode entries use the *same shape* Trakt's API returns
 caring which one an item came from. Keep that shape if you touch the entry
 schema.
 
+### Trakt archive vs manual entries - no overlap, don't merge (2026-11)
+
+`trakt_full.json` stops at 2026-09-07 (Trakt's API access broke - see
+`zenobase`'s CLAUDE.md); `manual_watched.json` starts 2026-09-09 and is the
+record from then on. `loadWatched()` simply concatenates the two files with
+**no de-duplication**, so they must not overlap: don't merge newer Trakt
+history into `trakt_full.json` (every episode would show twice) unless
+`loadWatched()` first learns to dedupe.
+
+The user still logs to Trakt in parallel, so the two can be cross-checked.
+On 2026-11-28 recent Trakt history was captured with `zenobase`'s
+browser-session workaround (the SPA's own `apiz.trakt.tv/users/me/history`
+responses) and compared to `manual_watched.json`, matching on show tmdb id +
+season + number (movies: tmdb id) and pairing rewatches by closest
+`watched_at`. After corrections the two match 1:1 (125 entries, 2026-09-09
+to 2026-11-28). The corrections were: 12 entries 24h early (the local-date
+bug below), one wrong season, one missing episode, one duplicate, and two
+small time differences.
+
 Music and podcasts have no entry form on purpose - Last.fm scrobbling and
 the podcast app's own listening history already cover them automatically,
 so there was nothing to duplicate.
@@ -76,6 +95,23 @@ RFC4180 parser - podcast/episode names routinely contain quoted commas)
 exists again after being dead code post-Goodreads-scrape-switch; it's only
 loaded by `index.html`, not `add.html`, matching music's read-only-no-entry-
 form pattern.
+
+The rows are really listening *sessions*, not listens: an episode heard
+over several sittings appears as several `fully_listened=false` rows plus
+the one where it finished. `collapsePodcastSessions()` (in
+`js/data-service.js`, added 2026-11-28) turns them into one entry per
+episode (podcast name + episode name). A finished episode is dated at its
+*first* finished session; later stray rows don't move it, e.g. one export
+had a 1-second "finished" re-tap weeks later. An unfinished episode is
+dated at its latest session and stays "partial". `durationSeconds` is
+summed over all sessions. Do this in the loader, never by editing the CSV:
+the next export replaces the whole file anyway.
+
+Export refreshed 2026-11-28 (221 session rows -> 185 episodes, through
+2026-11-27). Newer exports added `episode_url`, `favorite` and `rating`
+columns. `parseCsv` keys rows by header name, so extra or reordered
+columns are harmless; `favorite`/`rating` are unused so far and could
+feed stats.
 
 ### Goodreads switched from the CSV export to a full reread-history scrape (2026-09)
 
@@ -141,6 +177,17 @@ when podcasts were added, since that source is also a raw CSV export. See
   `renderPaginatedList()` helper in `js/dashboard.js` (Prev/Next, 50
   items/page) used by all four render functions - reuse it for any new
   list-shaped tab rather than writing another one-off slice.
+- **Never use `toISOString().slice(0, 10)` for a user-facing date.** That
+  gives the *UTC* date, which between local midnight and the UTC offset
+  (00:00-01:59 in Croatia) is still yesterday. The add form's default date
+  did exactly this while taking the time from local hours/minutes, so
+  every entry logged just after midnight was saved 24h early. This went
+  unnoticed for 2.5 months and was only caught by cross-checking against
+  Trakt. Use `localDateStr(d)` from `js/data-service.js`, loaded on both
+  pages. It's used for the add form default, the Continue watching tooltip
+  and the dashboard's `fmtDate()`. Date-only strings like Goodreads/manual
+  book dates parse as UTC midnight, which still displays as the right day
+  east of UTC.
 - Settings saving a *working* token must trigger a dashboard reload
   (`document.dispatchEvent(new CustomEvent("zenobase:settings-saved"))`) -
   the initial page load fires before the user has had a chance to enter a
@@ -157,29 +204,106 @@ when podcasts were added, since that source is also a raw CSV export. See
   (git's http backend, npm/node, Playwright's own downloader) will fail
   with cert errors unless pointed at an exported CA bundle. Same root
   cause as some of the Firefox/Trakt debugging done in the `zenobase`
-  session - not specific to this repo, just this machine.
+  session - not specific to this repo, just this machine. For git,
+  `git -c http.sslBackend=schannel fetch/pull` uses the Windows
+  certificate store and works. `gh` isn't on PATH in the bash shell.
+- The user pushes both repos themselves: commit locally, don't push.
 
 ## Config
 
 `js/config.js` hardcodes the data repo as `ncaklovic/zenobase` on branch
 `main`. Update there if either ever changes.
 
-## Next up: statistics/charts, search, formatting
+## Dashboard redesign (agreed plan, 2026-11-28)
 
-Planned focus for the next session, all in this repo. No design decisions
-made yet - starting points to know about:
+Status before it started:
+- Search: done (2026-10-03, `6f711fe`). The search box and page size are
+  built into `renderPaginatedList()`.
+- Formatting: partly done (mobile tabs, TV default tab, page size 10,
+  compact Continue watching).
+- Statistics: not started.
 
-- **Data to build on**: `data/goodreads_reads_full.json` now has real
-  per-read-event history (good for "books/movies/episodes per year"-style
-  stats, unlike the old one-row-per-book Goodreads CSV); `trakt`/`lastfm`
-  already had full event-level history; `podcasts_full.csv` adds a fourth.
-  All four are loaded and normalized by `js/data-service.js`'s
-  `loadWatched()`/`loadBooks()`/`loadMusic()`/`loadPodcasts()` - that's the
-  natural place to derive stats from, or to add a `loadStats()` alongside
-  them.
-- **Search**: nothing exists yet across any tab; large lists (400+ books,
-  likely thousands of scrobbles) make this valuable pretty quickly.
-- **Formatting**: current rendering is minimal (`js/dashboard.js`'s
-  `renderMovies`/`renderTv`/`renderBooks`/`renderMusic`/`renderPodcasts` -
-  see the shared `renderPaginatedList()` helper, reuse it for any new
-  paginated view like a stats table).
+Constraints that stay:
+- Static GitHub Pages site, no build step, vanilla JS.
+- Data is read and written at runtime via the GitHub API.
+- The `entry.js` / `manual-entries.js` write logic (sha check + retry)
+  stays untouched.
+- Works on a phone (no sideways scroll) and in dark mode.
+
+Structure:
+- One page with hash routes (`#/overview`, `#/tv`, `#/movies`, `#/books`,
+  `#/music`, `#/podcasts`).
+- Phone: bottom nav bar using **icons** (user's call: icons wherever text
+  labels don't fit), plus a floating "+ Add" button that opens the add
+  page preset to the current section.
+- Desktop: sidebar.
+- Each media section is stat tiles + charts + the history list (a
+  restyled `renderPaginatedList()`). A period selector (all time / year /
+  last 12 months) drives the tiles and charts.
+
+Decisions made by the user:
+- Charts: hand-rolled SVG, no chart library.
+- Posters/covers (TMDB, Open Library): yes, if feasible. Needs a cache
+  (~1,400 movies); where the cache lives isn't decided yet.
+- Add page stays a separate page (`add.html`), just restyled.
+- Local preview is display-only: writes are blocked on localhost (see
+  below).
+
+Stats per section (all derivable from data already loaded):
+- TV: episodes, shows, streaks, max episodes/day; episodes per
+  month/year, top shows, weekday x hour heatmap, shows in progress.
+- Movies: per month/year, rewatches, release decades, most rewatched.
+- Books: per year (back to 1990), rereads, top authors, days to finish
+  (Goodreads has `started_events` too).
+- Music: scrobbles per month, top artists/albums/tracks per period, hour
+  of day, new artists per year.
+- Podcasts: hours listened per month, top podcasts by time, % finished,
+  favorites column.
+- Overview: this year's totals per type, combined calendar heatmap,
+  recent activity across types, Continue watching.
+
+Data gotcha for author stats: Goodreads authors are "Last, First" ("Asimov,
+Isaac") but manual entries come from Open Library as "First Last" -
+normalize before grouping by author.
+
+Data gotcha for time-based stats: **95 Trakt movies are dated
+2017-07-11T00:00:00Z**. That's a bulk backlog import, not real watch
+dates, and the 1999-2014 movie dates are probably placeholder imports
+too. Mark them as imported and leave them out of time-based charts.
+
+Phases (each committed on its own; the user checks locally before
+pushing):
+1. Foundation: layout, nav, router, visual restyle, existing lists moved
+   into sections. No functionality lost. **Done.** The pieces:
+   - `js/router.js` handles hash routes and sets `body[data-view]`, which
+     picks the per-media accent `--media` from the `--c-<view>` tokens in
+     `css/style.css`.
+   - `js/icons.js` is an inline SVG set (`data-icon="name"` + `fillIcons()`,
+     or `icon(name)`), loaded on both pages.
+   - `dashboard.js` has `renderTiles()`, `card()` and `listRow()` as
+     building blocks.
+   - `fmtDate()` stays ISO, because search and `bookMatchPredicate` depend
+     on it. Display dates use `fmtDateDisplay()` ("28 Nov 2026").
+   - `add.html#tv|movie|book` preselects a tab; the + button and the
+     sidebar "Add entry" link point there.
+   - The "manual" badge was dropped: almost every row since 2026-09 is
+     manual, so it carried no information. Delete buttons still mark
+     manual rows on the live site.
+2. Per-section stats + SVG charts (TV/Movies first), with the period
+   selector.
+3. Overview page.
+4. Restyled add page; the + button presets the media type; return to the
+   section after saving.
+5. Posters/covers/runtimes from TMDB/Open Library, with a cache.
+
+Local preview:
+- Run `py -m http.server 8000` in this repo and open
+  `http://localhost:8000`.
+- Paste the token in Settings once. localStorage is per-origin, so
+  localhost doesn't share the github.io token.
+- It reads the real data repo, but `ghPutFile` refuses to write when the
+  page is served from localhost/127.0.0.1, so local runs are display-only
+  by design.
+- For automated screenshots, Playwright routes
+  `api.github.com/.../contents/data/*` to the local `../zenobase/data`
+  files, so no token is needed.
