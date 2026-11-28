@@ -172,6 +172,7 @@ function renderOverviewSection(container, { episodes, movies, books, music, podc
         secondary: `Last: ${[epCode(s.last), s.last.title].filter(Boolean).join(" · ")}`,
         date: s.last.watchedAt,
         badges: [{ text: plural(s.count, "episode", "episodes"), kind: "badge-muted" }],
+        art: tvArt(s.last.showIds),
       });
       ul.appendChild(li);
     }

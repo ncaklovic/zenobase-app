@@ -141,6 +141,7 @@ function renderTvSection(container, episodes) {
         secondary: [code, e.title].filter(Boolean).join(" · "),
         date: e.watchedAt,
         dateQuality: e.dateQuality,
+        art: tvArt(e.showIds),
       });
       if (e.source === "manual") {
         addDeleteButton(li, {
@@ -218,6 +219,7 @@ function renderMoviesSection(container, movies) {
         secondary: m.year ? String(m.year) : "",
         date: m.watchedAt,
         dateQuality: m.dateQuality,
+        art: movieArt(m.ids),
       });
       if (m.source === "manual") {
         addDeleteButton(li, {
@@ -293,7 +295,7 @@ function renderBooksSection(container, books) {
       const badges = [];
       if (b.rating) badges.push({ text: `★ ${b.rating}`, kind: "badge-rating" });
       if (b.isReread) badges.push({ text: "reread", kind: "badge-muted" });
-      const li = listRow({ primary: b.title, secondary: b.author, date: b.dateRead, dateQuality: b.dateQuality, badges });
+      const li = listRow({ primary: b.title, secondary: b.author, date: b.dateRead, dateQuality: b.dateQuality, badges, art: bookArt(b) });
       if (b.source === "manual") {
         addDeleteButton(li, {
           path: CONFIG.paths.manualBooks,

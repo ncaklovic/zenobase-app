@@ -64,8 +64,10 @@ function card(container, title) {
 // dateQuality (see data-service.js): "unknown" dates (bulk-import
 // placeholders) show as "Date unknown" + an "imported" badge; the time of
 // day is offered as a tooltip only when it's real ("full").
-function listRow({ primary, secondary, date, dateQuality = "full", badges = [], tooltip }) {
+// `art` (artwork.js: tvArt/movieArt/bookArt) adds a lazy poster/cover slot.
+function listRow({ primary, secondary, date, dateQuality = "full", badges = [], tooltip, art }) {
   const li = el("li", "item-row");
+  if (art) li.appendChild(artSlot(art));
   const main = el("div", "item-main");
   main.appendChild(el("div", "item-primary", primary));
   if (secondary) main.appendChild(el("div", "item-secondary", secondary));

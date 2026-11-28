@@ -349,6 +349,24 @@ pushing):
      as a fake non-localhost host (so saving is enabled) with every
      GitHub/TMDB/Open Library call mocked and the PUT captured.
 5. Posters/covers/runtimes from TMDB/Open Library, with a cache.
+   **Posters/covers done; runtimes not.**
+   - `js/artwork.js`: `listRow({ art })` adds a fixed 38x56 slot showing
+     the media icon until the image arrives.
+   - Lookups are lazy: an IntersectionObserver fires only for rows near
+     the viewport, at most 4 in parallel, deduped per show/movie/book.
+   - Results are cached per browser in localStorage
+     (`zenobase_art_v1`), including "no art found", so nothing is looked
+     up twice. 10 TV rows took 4 TMDB lookups; a reload took 0.
+   - TV/movie posters: TMDB `/tv|movie/{id}` -> `poster_path`. Needs the
+     TMDB key; without it the icon placeholder stays.
+   - Book covers: Open Library `search.json?title&author&fields=cover_i`.
+     The Goodreads "(Series, #3)" suffix is stripped first, because
+     Goodreads rows carry no Open Library id, so it's a best match.
+   - **Open decision: runtimes / "hours watched".** They need every
+     movie and show looked up up front (~1,400 movies), which only makes
+     sense with a shared cache file, e.g. in `zenobase/data`, written
+     once by a script or by the app. The user hasn't decided where that
+     cache should live, so it isn't built.
 
 Local preview:
 - Run `py -m http.server 8000` in this repo and open
