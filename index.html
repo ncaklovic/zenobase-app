@@ -6,10 +6,11 @@
   <title>zenobase</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="page-dashboard" data-view="tv">
+<body class="page-dashboard" data-view="overview">
   <nav class="app-nav" aria-label="Sections">
-    <a class="brand" href="#/tv">zenobase</a>
+    <a class="brand" href="#/overview">zenobase</a>
     <div class="nav-items">
+      <a class="nav-item" data-view="overview" href="#/overview"><span data-icon="home"></span><span class="nav-label">Home</span></a>
       <a class="nav-item" data-view="tv" href="#/tv"><span data-icon="tv"></span><span class="nav-label">TV</span></a>
       <a class="nav-item" data-view="movies" href="#/movies"><span data-icon="movies"></span><span class="nav-label">Movies</span></a>
       <a class="nav-item" data-view="books" href="#/books"><span data-icon="books"></span><span class="nav-label">Books</span></a>
@@ -23,7 +24,7 @@
 
   <div class="app-main">
     <header class="topbar">
-      <h1 class="view-title"><span class="view-icon" data-icon="tv"></span><span id="view-title-text">TV</span></h1>
+      <h1 class="view-title"><span class="view-icon" data-icon="home"></span><span id="view-title-text">Overview</span></h1>
       <span id="local-badge" class="pill hidden" title="Served from localhost: saving and deleting are disabled"><span class="pill-long">Local preview · </span>read-only</span>
       <button id="settings-open" class="icon-btn" type="button" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
     </header>
@@ -31,7 +32,8 @@
     <p id="dashboard-status" class="status"></p>
 
     <main>
-      <section id="view-tv" class="view" data-view="tv"></section>
+      <section id="view-overview" class="view" data-view="overview"></section>
+      <section id="view-tv" class="view hidden" data-view="tv"></section>
       <section id="view-movies" class="view hidden" data-view="movies"></section>
       <section id="view-books" class="view hidden" data-view="books"></section>
       <section id="view-music" class="view hidden" data-view="music"></section>
@@ -78,5 +80,6 @@
   <script src="js/router.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/sections.js"></script>
+  <script src="js/overview.js"></script>
 </body>
 </html>

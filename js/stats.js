@@ -155,6 +155,12 @@ function localDayNumber(d) {
   return Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / DAY_MS);
 }
 
+// Inverse of localDayNumber: local midnight of that calendar day.
+function dayNumberToDate(n) {
+  const d = new Date(n * DAY_MS);
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
 // Busiest single day, longest run of consecutive active days, active days.
 function dayStats(items, getDate, weight = () => 1) {
   const perDay = new Map();
@@ -174,10 +180,7 @@ function dayStats(items, getDate, weight = () => 1) {
     const len = days[i] - runStart + 1;
     if (len > best.length || (len === best.length && days[i] > best.end)) best = { length: len, start: runStart, end: days[i] };
   }
-  const toDate = (n) => {
-    const d = new Date(n * DAY_MS);
-    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  };
+  const toDate = dayNumberToDate;
   return {
     activeDays: perDay.size,
     busiest: { date: toDate(busiest.day), value: busiest.value },
@@ -230,6 +233,6 @@ if (typeof module !== "undefined") {
   module.exports = {
     MONTH_NAMES, WEEKDAY_NAMES, periodOptions, inPeriod, filterPeriod, periodLabel, timeBuckets,
     topGroups, distinctCount, weekdayHourMatrix, hourOfDay, dayStats, newKeysInPeriod, periodMonths,
-    histogram, last12Start, hasCalendarDate, hasTimeOfDay,
+    histogram, last12Start, hasCalendarDate, hasTimeOfDay, localDayNumber, dayNumberToDate,
   };
 }

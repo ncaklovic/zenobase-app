@@ -325,7 +325,19 @@ pushing):
      Overview).
    - The podcast export's `favorite`/`rating` columns are all false/0 so
      far, so nothing uses them.
-3. Overview page.
+3. Overview page. **Done.**
+   - `js/overview.js` builds the home page (`#/overview`, now the default
+     route and the first nav item).
+   - Year-to-date tiles per media type, each with % vs the same point
+     last year, linking to their section.
+   - A GitHub-style activity calendar (`calendarHeatmap()` in
+     `charts.js`), shaded by *how many kinds* of media were used that
+     day, so scrobble counts don't drown out everything else. It's one
+     hue, since media types never get color-only series. As many recent
+     weeks are shown as fit: ~22 on a phone, 53 on desktop.
+   - "Watching lately": shows with episodes in the last 30 days.
+   - A recent-activity feed. Rows carry the media icon; music collapses
+     to one row per day.
 4. Restyled add page; the + button presets the media type; return to the
    section after saving.
 5. Posters/covers/runtimes from TMDB/Open Library, with a cache.

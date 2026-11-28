@@ -243,7 +243,7 @@ function addDeleteButton(li, { path, predicate, label }) {
 
 // ---------- Page wiring ----------
 
-const SECTION_IDS = ["view-tv", "view-movies", "view-books", "view-music", "view-podcasts"];
+const SECTION_IDS = ["view-overview", "view-tv", "view-movies", "view-books", "view-music", "view-podcasts"];
 
 async function loadAndRenderDashboard() {
   const statusEl = document.getElementById("dashboard-status");
@@ -268,8 +268,11 @@ async function loadAndRenderDashboard() {
       loadPodcasts(),
     ]);
 
-    renderTvSection(document.getElementById("view-tv"), watched.filter((w) => w.type === "episode"));
-    renderMoviesSection(document.getElementById("view-movies"), watched.filter((w) => w.type === "movie"));
+    const episodes = watched.filter((w) => w.type === "episode");
+    const movies = watched.filter((w) => w.type === "movie");
+    renderOverviewSection(document.getElementById("view-overview"), { episodes, movies, books, music, podcasts });
+    renderTvSection(document.getElementById("view-tv"), episodes);
+    renderMoviesSection(document.getElementById("view-movies"), movies);
     renderBooksSection(document.getElementById("view-books"), books);
     renderMusicSection(document.getElementById("view-music"), music);
     renderPodcastsSection(document.getElementById("view-podcasts"), podcasts);

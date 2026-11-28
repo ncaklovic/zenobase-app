@@ -1,16 +1,17 @@
-// Hash router for the dashboard: #/tv, #/movies, #/books, #/music,
-// #/podcasts. Shows the matching <section class="view">, marks the nav item
+// Hash router for the dashboard: #/overview (home), #/tv, #/movies,
+// #/books, #/music, #/podcasts. Shows the matching <section class="view">, marks the nav item
 // active, sets body[data-view] (drives the per-media accent color in CSS)
 // and points the "+ Add" links at the matching add.html tab.
 
 const VIEWS = {
+  overview: { title: "Overview", add: "tv", icon: "home" },
   tv: { title: "TV", add: "tv" },
   movies: { title: "Movies", add: "movie" },
   books: { title: "Books", add: "book" },
   music: { title: "Music", add: null }, // read-only source (Last.fm)
   podcasts: { title: "Podcasts", add: null }, // read-only source (export)
 };
-const DEFAULT_VIEW = "tv";
+const DEFAULT_VIEW = "overview";
 
 function currentView() {
   const name = location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
@@ -30,7 +31,7 @@ function applyRoute() {
   });
   document.getElementById("view-title-text").textContent = view.title;
   const titleIcon = document.querySelector(".view-title .view-icon");
-  titleIcon.dataset.icon = name;
+  titleIcon.dataset.icon = view.icon || name;
   titleIcon.innerHTML = "";
   fillIcons(titleIcon.parentElement);
   document.title = `${view.title} · zenobase`;

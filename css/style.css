@@ -49,6 +49,7 @@
   }
 }
 
+body[data-view="overview"] { --media: var(--accent); }
 body[data-view="tv"] { --media: var(--c-tv); }
 body[data-view="movies"] { --media: var(--c-movies); }
 body[data-view="books"] { --media: var(--c-books); }
@@ -172,6 +173,7 @@ input, select {
 }
 .nav-item:hover { color: var(--fg); }
 .nav-item.active { color: var(--media); }
+.nav-item[data-view="overview"] { --media: var(--accent); }
 .nav-item[data-view="tv"] { --media: var(--c-tv); }
 .nav-item[data-view="movies"] { --media: var(--c-movies); }
 .nav-item[data-view="books"] { --media: var(--c-books); }
@@ -245,7 +247,8 @@ main { padding: 0 var(--gutter) 2rem; }
   }
 }
 
-@media (max-width: 359px) {
+/* Six nav items: labels only from 380px up, icons alone below that. */
+@media (max-width: 379px) {
   .nav-label { display: none; }
   .view-title { font-size: 1.3rem; }
 }
@@ -582,6 +585,7 @@ body.page-add[data-add="book"] { --media: var(--c-books); }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
 .card-head .card-title { margin-bottom: 0.1rem; }
 .card-subtitle { margin: 0; color: var(--muted); font-size: 0.8rem; }
+.card-title + .card-subtitle-gap { margin: -0.6rem 0 0.5rem; }
 .table-toggle { padding: 0.25rem 0.6rem; font-size: 0.78rem; flex-shrink: 0; }
 
 .chart { width: 100%; min-width: 0; }
@@ -635,3 +639,23 @@ body.page-add[data-add="book"] { --media: var(--c-books); }
 .data-table th, .data-table td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .data-table th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
 .data-table td:not(:first-child), .data-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Overview ---------- */
+.section-heading { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0.25rem 0 -0.25rem; }
+.overview-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Odd tile out spans the row on 2-column phones. */
+@media (max-width: 699px) { .overview-tiles .tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 700px) { .overview-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .overview-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.tile-link { color: inherit; text-decoration: none; display: block; transition: border-color 0.15s; }
+.tile-link:hover { border-color: var(--media); }
+.tile-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; color: var(--muted); font-size: 0.78rem; font-weight: 700; }
+.tile-icon { display: inline-flex; width: 26px; height: 26px; border-radius: 8px; align-items: center; justify-content: center; color: var(--media); background: color-mix(in srgb, var(--media) 14%, transparent); }
+.tile-icon .icon { width: 16px; height: 16px; }
+
+.feed-row { gap: 0.65rem; }
+.feed-icon { display: inline-flex; flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px; align-items: center; justify-content: center; color: var(--media); background: color-mix(in srgb, var(--media) 14%, transparent); }
+.feed-icon .icon { width: 18px; height: 18px; }
+
+.card-link { display: inline-block; margin-top: 0.75rem; font-weight: 600; font-size: 0.88rem; text-decoration: none; }
+.card-link:hover { text-decoration: underline; }

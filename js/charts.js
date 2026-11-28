@@ -353,3 +353,71 @@ function chartCard(container, spec) {
   spec.draw(body);
   return c;
 }
+
+// ---------- Calendar heatmap (GitHub-style, weeks as columns) ----------
+
+// perDay: Map(localDayNumber -> record). opts.level(record) -> 1..levels,
+// opts.describe(record) -> tooltip text. Shows as many recent weeks as fit
+// (cells >= 11px), up to 53, Monday-first rows.
+function calendarHeatmap(container, perDay, opts) {
+  const levels = opts.levels || 5;
+  const steps = Array.from({ length: levels }, (_, i) => 0.2 + (0.8 * i) / Math.max(1, levels - 1));
+  const wrap = document.createElement("div");
+  wrap.className = "chart chart-calendar";
+  container.appendChild(wrap);
+  responsive(wrap, (W) => {
+    wrap.textContent = "";
+    const labelW = 30;
+    const TOP = 16;
+    const weeks = Math.min(53, Math.max(8, Math.floor((W - labelW) / 13)));
+    const cell = (W - labelW) / weeks;
+    const cellH = Math.min(cell, 16);
+    const H = TOP + cellH * 7;
+    const now = new Date();
+    const today = localDayNumber(now);
+    const firstDay = today - ((now.getDay() + 6) % 7) - (weeks - 1) * 7; // a Monday
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img" });
+    svg.setAttribute("aria-label", `Activity calendar, last ${weeks} weeks`);
+    ["Mon", "Wed", "Fri"].forEach((name, i) => {
+      const t = svgEl("text", { x: 0, y: Math.round(TOP + (i * 2) * cellH + cellH / 2 + 4) }, "tick");
+      t.textContent = name;
+      svg.appendChild(t);
+    });
+    let lastMonth = -1;
+    for (let w = 0; w < weeks; w++) {
+      const weekStart = dayNumberToDate(firstDay + w * 7);
+      if (weekStart.getMonth() !== lastMonth && w < weeks - 1) {
+        if (lastMonth !== -1 || weekStart.getDate() <= 7) {
+          const t = svgEl("text", { x: Math.round(labelW + w * cell), y: 11 }, "tick");
+          t.textContent = MONTH_NAMES[weekStart.getMonth()];
+          svg.appendChild(t);
+        }
+        lastMonth = weekStart.getMonth();
+      }
+      for (let r = 0; r < 7; r++) {
+        const day = firstDay + w * 7 + r;
+        if (day > today) continue;
+        const rec = perDay.get(day);
+        const lvl = rec ? Math.min(levels, Math.max(1, opts.level(rec))) : 0;
+        const rect = svgEl("rect", {
+          x: labelW + w * cell + 1, y: TOP + r * cellH + 1,
+          width: Math.max(1, cell - 2), height: Math.max(1, cellH - 2), rx: 2,
+        }, lvl ? "heat-cell" : "heat-cell heat-empty");
+        if (lvl) rect.style.fillOpacity = steps[lvl - 1];
+        svg.appendChild(rect);
+        bindTooltip(rect, rect, rec ? opts.describe(rec) : "Nothing logged", fmtDateDisplay(dayNumberToDate(day)));
+      }
+    }
+    wrap.appendChild(svg);
+    const legend = document.createElement("div");
+    legend.className = "heat-legend";
+    legend.append(Object.assign(document.createElement("span"), { textContent: opts.legend ? opts.legend[0] : "Less" }));
+    for (const op of steps) {
+      const sw = document.createElement("i");
+      sw.style.opacity = op;
+      legend.appendChild(sw);
+    }
+    legend.append(Object.assign(document.createElement("span"), { textContent: opts.legend ? opts.legend[1] : "More" }));
+    wrap.appendChild(legend);
+  });
+}
